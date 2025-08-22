@@ -1,0 +1,16 @@
+<?php
+require_once 'config.php';
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login - FEU Roosevelt CAPE</title>
+</head>
+<body>
+    <h1>Admin Login</h1>
+    <p>This page is under construction.</p>
+    <a href="index.php">Back to Student Login</a>
+</body>
+</html>
