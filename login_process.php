@@ -17,12 +17,19 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         $pdo = new PDO("mysql:host=" . DB_HOST . ";dbname=" . DB_NAME, DB_USER, DB_PASS);
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         
-        // Check user credentials
-        $stmt = $pdo->prepare("SELECT id, first_name, last_name, email, password, is_admin FROM users WHERE email = ? AND is_active = 1");
+        // Check user credentials and email verification
+        $stmt = $pdo->prepare("SELECT id, first_name, last_name, email, password, is_admin, email_verified_at FROM users WHERE email = ? AND is_active = 1");
         $stmt->execute([$email]);
         
         if ($stmt->rowCount() > 0) {
             $user = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            // Check if email is verified
+            if (is_null($user['email_verified_at'])) {
+                $_SESSION['error'] = "Please verify your email address before logging in. Check your inbox for verification link.";
+                header('Location: index.php');
+                exit();
+            }
             
             if (password_verify($password, $user['password'])) {
                 // Login successful

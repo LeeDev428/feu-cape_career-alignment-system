@@ -1,6 +1,12 @@
 <?php
 require_once '../config.php';
 
+// Check if user is logged in and is admin
+if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || !isset($_SESSION['is_admin']) || $_SESSION['is_admin'] != 1) {
+    header('Location: ../index.php');
+    exit();
+}
+
 $current_page = 'users';
 $page_title = 'Student Management';
 $page_subtitle = 'View student details, assessment scores, and recommended programs';
@@ -12,7 +18,7 @@ try {
     
     // Get all non-admin users with their assessment data
     $stmt = $pdo->query("
-        SELECT u.id, u.username, u.email, u.created_at,
+        SELECT u.id, u.first_name, u.last_name, u.email, u.student_id, u.created_at,
                COUNT(DISTINCT ar.assessment_session_id) as assessment_count,
                MAX(ar.created_at) as last_assessment,
                AVG(ar.response_value) as avg_score
@@ -24,6 +30,12 @@ try {
     ");
     $students = $stmt->fetchAll(PDO::FETCH_ASSOC);
     
+} catch (PDOException $e) {
+    $error_message = "Database error: " . $e->getMessage();
+    $students = []; // Initialize as empty array to prevent undefined variable error
+}
+
+try {
     // Function to get top recommended programs for a student
     function getTopRecommendations($pdo, $user_id) {
         $stmt = $pdo->prepare("
@@ -112,7 +124,14 @@ ob_start();
                     <i class="fas fa-star"></i>
                 </div>
                 <div class="card-content">
-                    <h3><?php echo !empty($students) ? number_format(array_sum(array_column($students, 'avg_score')) / count(array_filter($students, function($s) { return $s['avg_score'] > 0; })), 1) : '0'; ?></h3>
+                    <h3><?php 
+                        $students_with_scores = array_filter($students, function($s) { return $s['avg_score'] > 0; });
+                        if (!empty($students_with_scores)) {
+                            echo number_format(array_sum(array_column($students_with_scores, 'avg_score')) / count($students_with_scores), 1);
+                        } else {
+                            echo '0.0';
+                        }
+                    ?></h3>
                     <p>Average Score</p>
                 </div>
             </div>
@@ -121,7 +140,7 @@ ob_start();
                     <i class="fas fa-clock"></i>
                 </div>
                 <div class="card-content">
-                    <h3><?php echo count(array_filter($students, function($s) { return strtotime($s['last_assessment']) > strtotime('-7 days'); })); ?></h3>
+                    <h3><?php echo count(array_filter($students, function($s) { return !empty($s['last_assessment']) && strtotime($s['last_assessment']) > strtotime('-7 days'); })); ?></h3>
                     <p>Recent Activity</p>
                 </div>
             </div>
@@ -156,11 +175,11 @@ ob_start();
                         <td>
                             <div class="student-info">
                                 <div class="student-avatar">
-                                    <?php echo strtoupper(substr($student['username'], 0, 2)); ?>
+                                    <?php echo strtoupper(substr($student['first_name'], 0, 1) . substr($student['last_name'], 0, 1)); ?>
                                 </div>
                                 <div class="student-details">
-                                    <strong><?php echo htmlspecialchars($student['username']); ?></strong>
-                                    <span class="student-id">ID: <?php echo $student['id']; ?></span>
+                                    <strong><?php echo htmlspecialchars($student['first_name'] . ' ' . $student['last_name']); ?></strong>
+                                    <span class="student-id">ID: <?php echo $student['student_id'] ? $student['student_id'] : $student['id']; ?></span>
                                 </div>
                             </div>
                         </td>
@@ -686,7 +705,7 @@ function viewStudentDetails(studentId) {
             document.getElementById('studentModalContent').innerHTML = `
                 <h2><i class="fas fa-user-graduate"></i> Student Profile</h2>
                 <div class="student-profile">
-                    <h3>${data.username}</h3>
+                    <h3>${data.first_name} ${data.last_name}</h3>
                     <p><strong>Email:</strong> ${data.email}</p>
                     <p><strong>Joined:</strong> ${data.created_at}</p>
                     <p><strong>Assessments Completed:</strong> ${data.assessment_count}</p>

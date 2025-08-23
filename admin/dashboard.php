@@ -1,6 +1,12 @@
 <?php
 require_once '../config.php';
 
+// Check if user is logged in and is admin
+if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || !isset($_SESSION['is_admin']) || $_SESSION['is_admin'] != 1) {
+    header('Location: ../index.php');
+    exit();
+}
+
 $current_page = 'dashboard';
 $page_title = 'Admin Dashboard';
 $page_subtitle = 'Manage the FEU Roosevelt CAPE System';
@@ -190,8 +196,3 @@ ob_start();
 $content = ob_get_clean();
 include 'layout.php';
 ?>
-            </div>
-        </main>
-    </div>
-</body>
-</html>

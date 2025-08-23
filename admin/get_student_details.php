@@ -63,8 +63,10 @@ try {
     // Format response
     $response = [
         'id' => $student['id'],
-        'username' => $student['username'],
+        'first_name' => $student['first_name'],
+        'last_name' => $student['last_name'],
         'email' => $student['email'],
+        'student_id' => $student['student_id'],
         'created_at' => date('F j, Y', strtotime($student['created_at'])),
         'assessment_count' => count($sessions),
         'avg_score' => !empty($sessions) ? number_format($sessions[0]['avg_score'], 1) : 'N/A',

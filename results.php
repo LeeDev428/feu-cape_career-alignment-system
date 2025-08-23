@@ -34,7 +34,7 @@ try {
     if ($selected_session) {
         // Get detailed responses for selected session
         $stmt = $pdo->prepare("
-            SELECT ar.*, q.question_text, q.category, qc.choice_text, qc.choice_value
+            SELECT ar.*, q.question_text, q.category, q.correct_choice_id, qc.choice_text, qc.choice_value
             FROM assessment_responses ar
             JOIN assessment_questions q ON ar.question_id = q.id
             JOIN question_choices qc ON ar.choice_id = qc.id
@@ -66,10 +66,11 @@ try {
 }
 
 function getScoreInterpretation($score) {
-    if ($score >= 4.5) return ['Excellent', 'success', 'You show exceptional strength in this area'];
-    if ($score >= 3.5) return ['Good', 'info', 'You demonstrate solid capabilities in this area'];
-    if ($score >= 2.5) return ['Average', 'warning', 'You have moderate interest/ability in this area'];
-    return ['Needs Development', 'danger', 'This area may require more focus and development'];
+    if ($score >= 4.0) return ['Excellent', 'success', 'You answered most questions correctly in this area'];
+    if ($score >= 3.0) return ['Good', 'info', 'You answered many questions correctly in this area'];
+    if ($score >= 2.0) return ['Average', 'warning', 'You answered some questions correctly in this area'];
+    if ($score >= 1.0) return ['Needs Improvement', 'danger', 'You answered few questions correctly in this area'];
+    return ['Poor', 'danger', 'Most answers were incorrect in this area'];
 }
 
 function getPersonalityInsight($categories) {
@@ -174,19 +175,36 @@ function getPersonalityInsight($categories) {
         }
 
         .session-selector {
-            background: #f8f9fa;
-            padding: 1rem;
-            border-radius: 10px;
+            background: white;
+            padding: 1.5rem;
+            border-radius: 15px;
             margin-bottom: 2rem;
             text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .session-selector label {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-right: 1rem;
         }
 
         .session-selector select {
-            padding: 10px 20px;
+            padding: 12px 20px;
             border: 2px solid #e9ecef;
-            border-radius: 5px;
+            border-radius: 8px;
             font-size: 1rem;
             background: white;
+            color: #2c3e50;
+            cursor: pointer;
+            transition: all 0.3s;
+            min-width: 300px;
+        }
+
+        .session-selector select:focus {
+            outline: none;
+            border-color: #4CAF50;
+            box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.1);
         }
 
         .results-grid {
@@ -198,6 +216,156 @@ function getPersonalityInsight($categories) {
 
         .results-card {
             background: white;
+            border-radius: 15px;
+            padding: 2rem;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+
+        .card-title {
+            color: #2c3e50;
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .card-title i {
+            color: #4CAF50;
+        }
+
+        .overview-stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 1rem;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+            transition: all 0.3s;
+        }
+
+        .stat-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            border-color: #4CAF50;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #4CAF50;
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-label {
+            color: #7f8c8d;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .category-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            background: #f8f9fa;
+            border-radius: 10px;
+            transition: all 0.3s;
+        }
+
+        .category-item:hover {
+            background: #e8f5e8;
+            transform: translateX(5px);
+        }
+
+        .category-name {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 0.25rem;
+        }
+
+        .category-score {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            flex-shrink: 0;
+        }
+
+        .score-bar {
+            width: 100px;
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .score-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 2s ease-in-out;
+            position: relative;
+        }
+
+        .fill-excellent {
+            background: linear-gradient(90deg, #2ecc71, #27ae60);
+        }
+
+        .fill-good {
+            background: linear-gradient(90deg, #3498db, #2980b9);
+        }
+
+        .fill-average {
+            background: linear-gradient(90deg, #f39c12, #e67e22);
+        }
+
+        .fill-low {
+            background: linear-gradient(90deg, #e74c3c, #c0392b);
+        }
+
+        .score-text {
+            font-weight: bold;
+            font-size: 1.1rem;
+            min-width: 40px;
+            text-align: center;
+        }
+
+        .score-excellent {
+            color: #27ae60;
+        }
+
+        .score-good {
+            color: #2980b9;
+        }
+
+        .score-average {
+            color: #e67e22;
+        }
+
+        .score-low {
+            color: #c0392b;
+        }
+
+        .page-description {
+            color: #7f8c8d;
+            font-size: 1.1rem;
+            margin: 0;
+        }
+
+        .detailed-responses {
+            background: white;
+            border-radius: 15px;
+            padding: 2rem;
             border-radius: 15px;
             padding: 2rem;
             box-shadow: 0 10px 30px rgba(0,0,0,0.1);
@@ -337,26 +505,92 @@ function getPersonalityInsight($categories) {
             border-radius: 15px;
             padding: 2rem;
             box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
         }
 
         .insight-item {
-            background: #e8f5e8;
+            background: linear-gradient(135deg, #e8f5e8, #f0fff0);
             border-left: 4px solid #4CAF50;
-            padding: 1rem;
+            padding: 1.5rem;
             margin-bottom: 1rem;
-            border-radius: 0 5px 5px 0;
+            border-radius: 0 10px 10px 0;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .insight-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, transparent, rgba(255,255,255,0.1), transparent);
+            transform: translateX(-100%);
+            transition: transform 0.6s;
+        }
+
+        .insight-item:hover::before {
+            transform: translateX(100%);
+        }
+
+        .insight-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(76, 175, 80, 0.2);
+        }
+
+        .insight-item i {
+            margin-right: 12px;
+            font-size: 1.1rem;
         }
 
         .no-results {
             text-align: center;
             padding: 4rem 2rem;
             color: #7f8c8d;
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            border-radius: 15px;
         }
 
         .no-results i {
             font-size: 4rem;
             margin-bottom: 2rem;
             color: #bdc3c7;
+            opacity: 0.7;
+        }
+
+        .no-results h3 {
+            color: #2c3e50;
+            margin-bottom: 1rem;
+            font-size: 1.5rem;
+        }
+
+        .no-results p {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            max-width: 500px;
+            margin: 0 auto 2rem;
+        }
+
+        .no-results .back-btn {
+            background: linear-gradient(135deg, #4CAF50, #45a049);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 25px;
+            text-decoration: none;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.3);
+        }
+
+        .no-results .back-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(76, 175, 80, 0.4);
+            color: white;
         }
 
         .chart-container {
@@ -366,18 +600,78 @@ function getPersonalityInsight($categories) {
         }
 
         @media (max-width: 768px) {
+            .container {
+                padding: 0 1rem;
+                margin: 1rem auto;
+            }
+            
             .results-grid {
                 grid-template-columns: 1fr;
             }
             
             .overview-stats {
-                grid-template-columns: 1fr;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 0.75rem;
             }
             
             .response-details {
                 flex-direction: column;
                 align-items: flex-start;
                 gap: 10px;
+            }
+            
+            .page-header {
+                padding: 1.5rem;
+            }
+            
+            .page-title {
+                font-size: 2rem;
+            }
+            
+            .results-card {
+                padding: 1.5rem;
+            }
+            
+            .session-selector select {
+                min-width: 250px;
+                font-size: 0.9rem;
+            }
+            
+            .category-score {
+                flex-direction: column;
+                gap: 0.5rem;
+                align-items: flex-end;
+            }
+            
+            .score-bar {
+                width: 80px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .overview-stats {
+                grid-template-columns: 1fr;
+            }
+            
+            .stat-item {
+                padding: 0.75rem;
+            }
+            
+            .stat-value {
+                font-size: 1.5rem;
+            }
+            
+            .category-item {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+            }
+            
+            .category-score {
+                width: 100%;
+                flex-direction: row;
+                justify-content: space-between;
+                align-items: center;
             }
         }
     </style>
@@ -531,11 +825,79 @@ function getPersonalityInsight($categories) {
                 <div class="response-details">
                     <div class="chosen-answer">
                         <strong>Your Answer:</strong> <?php echo htmlspecialchars($result['choice_text']); ?>
+                        <?php if ($result['correct_choice_id']): ?>
+                            <?php if ($result['choice_id'] == $result['correct_choice_id']): ?>
+                                <span style="color: #27ae60; font-weight: bold; margin-left: 10px;">
+                                    <i class="fas fa-check-circle"></i> Correct
+                                </span>
+                            <?php else: ?>
+                                <span style="color: #e74c3c; font-weight: bold; margin-left: 10px;">
+                                    <i class="fas fa-times-circle"></i> Incorrect
+                                </span>
+                            <?php endif; ?>
+                        <?php else: ?>
+                            <span style="color: #7f8c8d; font-style: italic; margin-left: 10px;">
+                                (Subjective question)
+                            </span>
+                        <?php endif; ?>
                     </div>
-                    <div class="response-score"><?php echo $result['response_value']; ?>/5</div>
+                    
                 </div>
             </div>
             <?php endforeach; ?>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="results-card" style="text-align: center; padding: 2rem;">
+            <h2 class="card-title">
+                <i class="fas fa-cogs"></i>
+                Next Steps
+            </h2>
+            
+            <?php
+            // Check if user has submitted feedback and can retake
+            try {
+                $feedback_stmt = $pdo->prepare("SELECT id FROM assessment_feedback WHERE user_id = ? AND assessment_session_id = ?");
+                $feedback_stmt->execute([$_SESSION['user_id'], $selected_session]);
+                $has_feedback = $feedback_stmt->rowCount() > 0;
+                
+                $user_stmt = $pdo->prepare("SELECT can_retake_assessment FROM users WHERE id = ?");
+                $user_stmt->execute([$_SESSION['user_id']]);
+                $user_data = $user_stmt->fetch(PDO::FETCH_ASSOC);
+                $can_retake = $user_data['can_retake_assessment'];
+            } catch (PDOException $e) {
+                $has_feedback = false;
+                $can_retake = false;
+            }
+            ?>
+            
+            <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 1rem;">
+                <?php if (!$has_feedback): ?>
+                    <a href="feedback.php?session=<?php echo htmlspecialchars($selected_session); ?>" class="back-btn" style="background: #28a745; text-decoration: none;">
+                        <i class="fas fa-comment-dots"></i> Provide Feedback
+                    </a>
+                <?php endif; ?>
+                
+                <?php if ($can_retake): ?>
+                    <a href="assessment.php?retake=1" class="back-btn" style="background: #17a2b8; text-decoration: none;">
+                        <i class="fas fa-redo"></i> Retake Assessment
+                    </a>
+                <?php endif; ?>
+                
+                <a href="recommendations.php" class="back-btn" style="background: #6f42c1; text-decoration: none;">
+                    <i class="fas fa-graduation-cap"></i> View Course Recommendations
+                </a>
+                
+                <a href="dashboard.php" class="back-btn" style="text-decoration: none;">
+                    <i class="fas fa-tachometer-alt"></i> Back to Dashboard
+                </a>
+            </div>
+            
+            <?php if (!$has_feedback): ?>
+                <p style="margin-top: 1rem; color: #6c757d; font-style: italic;">
+                    <i class="fas fa-info-circle"></i> Submit feedback to unlock the retake option
+                </p>
+            <?php endif; ?>
         </div>
 
         <?php endif; ?>

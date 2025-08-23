@@ -1,6 +1,12 @@
 <?php
 require_once '../config.php';
 
+// Check if user is logged in and is admin
+if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || !isset($_SESSION['is_admin']) || $_SESSION['is_admin'] != 1) {
+    header('Location: ../index.php');
+    exit();
+}
+
 $current_page = 'reports';
 $page_title = 'Assessment Reports';
 $page_subtitle = 'View assessment analytics and generate reports';

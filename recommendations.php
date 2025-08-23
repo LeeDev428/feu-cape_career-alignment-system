@@ -26,13 +26,18 @@ try {
     
     $recommendations = [];
     $latest_session = null;
+    $category_scores = [];
     
     if (!empty($assessment_sessions)) {
         $latest_session = $assessment_sessions[0];
         
         // Get detailed category scores for latest assessment
         $stmt = $pdo->prepare("
-            SELECT q.category, AVG(ar.response_value) as category_score, COUNT(*) as question_count
+            SELECT q.category, 
+                   AVG(ar.response_value) as category_score, 
+                   COUNT(*) as question_count,
+                   MAX(ar.response_value) as max_score,
+                   MIN(ar.response_value) as min_score
             FROM assessment_responses ar
             JOIN assessment_questions q ON ar.question_id = q.id
             WHERE ar.user_id = ? AND ar.assessment_session_id = ?
@@ -42,69 +47,122 @@ try {
         $stmt->execute([$_SESSION['user_id'], $latest_session['assessment_session_id']]);
         $category_scores = $stmt->fetchAll(PDO::FETCH_ASSOC);
         
-        // Generate program recommendations based on scores
-        $recommendations = generateProgramRecommendations($category_scores);
+        // Generate course recommendations based on skills performance
+        $recommendations = generateCourseRecommendations($pdo, $category_scores);
     }
     
 } catch (PDOException $e) {
     $error_message = "Could not load recommendations: " . $e->getMessage();
 }
 
-function generateProgramRecommendations($category_scores) {
-    $programs = [
-        'Technical Skills' => [
-            ['name' => 'Computer Science', 'description' => 'Focus on programming, algorithms, and software development', 'match' => 0],
-            ['name' => 'Information Technology', 'description' => 'Systems management, networking, and IT solutions', 'match' => 0],
-            ['name' => 'Engineering', 'description' => 'Apply technical knowledge to solve complex problems', 'match' => 0],
-            ['name' => 'Data Science', 'description' => 'Analyze data to extract meaningful insights', 'match' => 0]
-        ],
-        'Creative Skills' => [
-            ['name' => 'Multimedia Arts', 'description' => 'Digital design, animation, and visual communication', 'match' => 0],
-            ['name' => 'Marketing', 'description' => 'Creative campaigns and brand development', 'match' => 0],
-            ['name' => 'Architecture', 'description' => 'Design buildings and spatial environments', 'match' => 0],
-            ['name' => 'Graphic Design', 'description' => 'Visual communication through design', 'match' => 0]
-        ],
-        'Social Skills' => [
-            ['name' => 'Psychology', 'description' => 'Understanding human behavior and mental processes', 'match' => 0],
-            ['name' => 'Education', 'description' => 'Teaching and developing learning experiences', 'match' => 0],
-            ['name' => 'Human Resources', 'description' => 'Managing people and organizational development', 'match' => 0],
-            ['name' => 'Social Work', 'description' => 'Helping individuals and communities', 'match' => 0]
-        ],
-        'Leadership Skills' => [
-            ['name' => 'Business Administration', 'description' => 'Managing operations and strategic planning', 'match' => 0],
-            ['name' => 'Management', 'description' => 'Leading teams and organizations', 'match' => 0],
-            ['name' => 'Entrepreneurship', 'description' => 'Starting and running your own business', 'match' => 0],
-            ['name' => 'Political Science', 'description' => 'Public service and governance', 'match' => 0]
-        ],
-        'Analytical Skills' => [
-            ['name' => 'Accounting', 'description' => 'Financial analysis and business reporting', 'match' => 0],
-            ['name' => 'Economics', 'description' => 'Economic analysis and financial markets', 'match' => 0],
-            ['name' => 'Mathematics', 'description' => 'Advanced mathematical concepts and applications', 'match' => 0],
-            ['name' => 'Statistics', 'description' => 'Data analysis and statistical modeling', 'match' => 0]
-        ]
+function generateCourseRecommendations($pdo, $category_scores) {
+    $course_recommendations = [];
+    
+    // Create a mapping between assessment categories and skills
+    $category_skill_mapping = [
+        'Math Skills' => ['Algorithms', 'Data Analysis', 'Programming'],
+        'English Skills' => ['Project Management', 'System Analysis', 'Web Development'],
+        'General Knowledge' => ['Software Engineering', 'Database Management'],
+        'History' => ['Project Management'],
+        // Add more mappings as needed
     ];
     
-    $final_recommendations = [];
-    
-    foreach ($category_scores as $category) {
-        $category_name = $category['category'];
-        $score = $category['category_score'];
+    try {
+        // Get all courses with their associated skills
+        $stmt = $pdo->query("
+            SELECT c.*, 
+                   GROUP_CONCAT(s.skill_name SEPARATOR '|') as skills
+            FROM courses c
+            LEFT JOIN course_skills cs ON c.id = cs.course_id
+            LEFT JOIN skills s ON cs.skill_id = s.id
+            GROUP BY c.id
+            ORDER BY c.course_name
+        ");
+        $courses = $stmt->fetchAll(PDO::FETCH_ASSOC);
         
-        if (isset($programs[$category_name])) {
-            foreach ($programs[$category_name] as $program) {
-                $program['match'] = round(($score / 5) * 100, 1);
-                $program['category'] = $category_name;
-                $final_recommendations[] = $program;
+        // Calculate match percentage for each course
+        foreach ($courses as $course) {
+            $course_skills = $course['skills'] ? explode('|', $course['skills']) : [];
+            $total_match = 0;
+            $matched_skills = 0;
+            $skill_matches = [];
+            
+            // Calculate match based on user's performance in related categories
+            foreach ($course_skills as $skill) {
+                $skill = trim($skill);
+                $best_category_score = 0;
+                $best_category = '';
+                
+                // Find the best matching category for this skill
+                foreach ($category_scores as $category) {
+                    $category_name = trim($category['category']);
+                    if (isset($category_skill_mapping[$category_name]) && 
+                        in_array($skill, $category_skill_mapping[$category_name])) {
+                        if ($category['category_score'] > $best_category_score) {
+                            $best_category_score = $category['category_score'];
+                            $best_category = $category_name;
+                        }
+                    }
+                }
+                
+                // If we found a matching category, calculate the score
+                if ($best_category_score > 0) {
+                    $score_percentage = ($best_category_score / 5) * 100;
+                    $total_match += $score_percentage;
+                    $matched_skills++;
+                    $skill_matches[] = [
+                        'skill' => $skill,
+                        'score' => $score_percentage,
+                        'performance' => $best_category_score,
+                        'category' => $best_category
+                    ];
+                } else {
+                    // If no direct mapping, use average of all categories with reduced weight
+                    $avg_score = 0;
+                    $category_count = count($category_scores);
+                    if ($category_count > 0) {
+                        foreach ($category_scores as $category) {
+                            $avg_score += $category['category_score'];
+                        }
+                        $avg_score = $avg_score / $category_count;
+                        $score_percentage = ($avg_score / 5) * 100 * 0.5; // 50% weight for unmapped skills
+                        $total_match += $score_percentage;
+                        $matched_skills++;
+                        $skill_matches[] = [
+                            'skill' => $skill,
+                            'score' => $score_percentage,
+                            'performance' => $avg_score,
+                            'category' => 'General Assessment'
+                        ];
+                    }
+                }
             }
+            
+            // Calculate average match percentage
+            $match_percentage = $matched_skills > 0 ? $total_match / $matched_skills : 0;
+            
+            $course_recommendations[] = [
+                'course_code' => $course['course_code'],
+                'course_name' => $course['course_name'],
+                'description' => !empty($course['course_description']) ? $course['course_description'] : 'No description available.',
+                'skills' => $course_skills,
+                'match_percentage' => round($match_percentage, 1),
+                'skill_matches' => $skill_matches,
+                'matched_skills_count' => $matched_skills,
+                'total_skills_count' => count($course_skills)
+            ];
         }
+        
+        // Sort by match percentage
+        usort($course_recommendations, function($a, $b) {
+            return $b['match_percentage'] <=> $a['match_percentage'];
+        });
+        
+        return $course_recommendations;
+        
+    } catch (PDOException $e) {
+        return [];
     }
-    
-    // Sort by match percentage and get top recommendations
-    usort($final_recommendations, function($a, $b) {
-        return $b['match'] <=> $a['match'];
-    });
-    
-    return array_slice($final_recommendations, 0, 8);
 }
 ?>
 <!DOCTYPE html>
@@ -112,7 +170,7 @@ function generateProgramRecommendations($category_scores) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Program Recommendations - FEU Roosevelt CAPE</title>
+    <title>Course Recommendations - FEU Roosevelt CAPE</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         * {
@@ -383,6 +441,59 @@ function generateProgramRecommendations($category_scores) {
             box-shadow: 0 8px 25px rgba(76, 175, 80, 0.3);
         }
 
+        .course-name {
+            color: #34495e;
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+            font-weight: 500;
+        }
+
+        .skills-breakdown {
+            background: #f8f9fa;
+            padding: 1rem;
+            border-radius: 8px;
+            margin: 1rem 0;
+            border-left: 4px solid #4CAF50;
+        }
+
+        .skill-scores {
+            margin: 0.5rem 0;
+        }
+
+        .skill-score {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.25rem 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .skill-score:last-child {
+            border-bottom: none;
+        }
+
+        .skill-name {
+            color: #495057;
+            font-weight: 500;
+        }
+
+        .skill-performance {
+            background: #4CAF50;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+
+        .coverage-info {
+            text-align: center;
+            font-size: 0.9rem;
+            color: #6c757d;
+            margin-top: 0.5rem;
+            font-style: italic;
+        }
+
         @media (max-width: 768px) {
             .container {
                 padding: 0 1rem;
@@ -415,10 +526,10 @@ function generateProgramRecommendations($category_scores) {
 
     <div class="container">
         <div class="page-header">
-            <h1 class="page-title">Program Recommendations</h1>
+            <h1 class="page-title">Course Recommendations</h1>
             <p class="page-description">
-                Based on your career assessment results, here are the academic programs that best match your interests, 
-                skills, and career goals. These recommendations are personalized to help guide your educational journey.
+                Based on your career assessment results, here are the academic courses that best match your skills and interests. 
+                These recommendations are personalized based on your performance in different skill categories.
             </p>
         </div>
 
@@ -447,34 +558,53 @@ function generateProgramRecommendations($category_scores) {
         <div class="recommendations-section">
             <h2 class="section-title">
                 <i class="fas fa-star"></i>
-                Your Personalized Program Recommendations
+                Your Personalized Course Recommendations
             </h2>
 
             <div class="recommendations-grid">
-                <?php foreach ($recommendations as $program): ?>
+                <?php foreach ($recommendations as $course): ?>
                 <div class="recommendation-card">
                     <div class="match-badge <?php 
-                        if ($program['match'] >= 80) echo 'match-excellent';
-                        elseif ($program['match'] >= 60) echo 'match-good';
-                        elseif ($program['match'] >= 40) echo 'match-fair';
+                        if ($course['match_percentage'] >= 80) echo 'match-excellent';
+                        elseif ($course['match_percentage'] >= 60) echo 'match-good';
+                        elseif ($course['match_percentage'] >= 40) echo 'match-fair';
                         else echo 'match-low';
                     ?>">
-                        <?php echo $program['match']; ?>% Match
+                        <?php echo $course['match_percentage']; ?>% Match
                     </div>
 
-                    <h3 class="program-title"><?php echo htmlspecialchars($program['name']); ?></h3>
-                    <div class="program-category"><?php echo htmlspecialchars($program['category']); ?></div>
-                    <p class="program-description"><?php echo htmlspecialchars($program['description']); ?></p>
+                    <h3 class="program-title">
+                        <?php echo htmlspecialchars($course['course_code']); ?>
+                    </h3>
+                    <h4 class="course-name"><?php echo htmlspecialchars($course['course_name']); ?></h4>
+                    <p class="program-description"><?php echo htmlspecialchars($course['course_description'] ?? 'No description available.'); ?></p>
+
+                    <?php if (!empty($course['skill_matches'])): ?>
+                    <div class="skills-breakdown">
+                        <strong>Your Performance in Related Skills:</strong>
+                        <div class="skill-scores">
+                            <?php foreach ($course['skill_matches'] as $skill_match): ?>
+                            <div class="skill-score">
+                                <span class="skill-name"><?php echo htmlspecialchars($skill_match['skill']); ?></span>
+                                <span class="skill-performance"><?php echo round($skill_match['performance'], 1); ?>/5</span>
+                            </div>
+                            <?php endforeach; ?>
+                        </div>
+                        <div class="coverage-info">
+                            <?php echo $course['matched_skills_count']; ?> of <?php echo $course['total_skills_count']; ?> skills assessed
+                        </div>
+                    </div>
+                    <?php endif; ?>
 
                     <div class="match-bar">
-                        <div class="match-fill" style="width: <?php echo $program['match']; ?>%; background: <?php 
-                            if ($program['match'] >= 80) echo 'linear-gradient(90deg, #4CAF50, #66BB6A)';
-                            elseif ($program['match'] >= 60) echo 'linear-gradient(90deg, #2196F3, #42A5F5)';
-                            elseif ($program['match'] >= 40) echo 'linear-gradient(90deg, #FF9800, #FFB74D)';
+                        <div class="match-fill" style="width: <?php echo $course['match_percentage']; ?>%; background: <?php 
+                            if ($course['match_percentage'] >= 80) echo 'linear-gradient(90deg, #4CAF50, #66BB6A)';
+                            elseif ($course['match_percentage'] >= 60) echo 'linear-gradient(90deg, #2196F3, #42A5F5)';
+                            elseif ($course['match_percentage'] >= 40) echo 'linear-gradient(90deg, #FF9800, #FFB74D)';
                             else echo 'linear-gradient(90deg, #9E9E9E, #BDBDBD)';
                         ?>"></div>
                     </div>
-                    <div class="match-text"><?php echo $program['match']; ?>% compatibility based on your assessment</div>
+                    <div class="match-text"><?php echo $course['match_percentage']; ?>% compatibility based on your skills assessment</div>
                 </div>
                 <?php endforeach; ?>
             </div>

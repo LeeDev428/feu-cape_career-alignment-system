@@ -13,6 +13,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || !isset(
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo isset($page_title) ? $page_title : 'Admin Panel'; ?> - FEU Roosevelt CAPE</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         * {
@@ -81,17 +82,37 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || !isset(
             background: #c0392b;
         }
 
+        .admin-layout {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            width: 100%;
+        }
+        
+        .admin-body {
+            display: flex;
+            flex: 1;
+            width: 100%;
+        }
+
         /* Sidebar */
         .container {
-            display: flex;
+            display: flex !important;
             min-height: calc(100vh - 80px);
+            width: 100% !important;
+            max-width: 100% !important;
         }
 
         .sidebar {
-            width: 250px;
-            background: white;
+            width: 250px !important;
+            min-width: 250px !important;
+            max-width: 250px !important;
+            background: white !important;
             box-shadow: 2px 0 10px rgba(0,0,0,0.1);
             padding: 2rem 0;
+            position: relative;
+            flex-shrink: 0 !important;
+            flex-grow: 0 !important;
         }
 
         .sidebar-menu {
@@ -124,8 +145,10 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || !isset(
 
         /* Main Content */
         .main-content {
-            flex: 1;
+            flex: 1 !important;
             padding: 2rem;
+            min-width: 0 !important;
+            overflow-x: auto;
         }
 
         .page-header {
@@ -188,7 +211,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || !isset(
         }
     </style>
 </head>
-<body>
+<body class="admin-layout">
     <header class="header">
         <div class="logo">
             <img src="../assets/images/feu.png" alt="FEU Logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block'">
@@ -214,10 +237,19 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || !isset(
                 <li><a href="users.php" class="<?php echo ($current_page == 'users') ? 'active' : ''; ?>">
                     <i class="fas fa-users"></i> Manage Users
                 </a></li>
-             
-                <li><a href="../dashboard.php">
-                    <i class="fas fa-arrow-left"></i> Back to Student View
+                <li><a href="courses.php" class="<?php echo ($current_page == 'courses') ? 'active' : ''; ?>">
+                    <i class="fas fa-graduation-cap"></i> Manage Courses
                 </a></li>
+                <li><a href="skills.php" class="<?php echo ($current_page == 'skills') ? 'active' : ''; ?>">
+                    <i class="fas fa-cogs"></i> Manage Skills
+                </a></li>
+                <li><a href="retake_requests.php" class="<?php echo ($current_page == 'retake_requests') ? 'active' : ''; ?>">
+                    <i class="fas fa-redo"></i> Retake Requests
+                </a></li>
+                <li><a href="reports.php" class="<?php echo ($current_page == 'reports') ? 'active' : ''; ?>">
+                    <i class="fas fa-chart-bar"></i> Reports
+                </a></li>
+                
             </ul>
         </nav>
 
@@ -234,3 +266,15 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || !isset(
             <div class="content-card">
                 <!-- Content will be inserted here -->
                 <?php if (isset($content)) echo $content; ?>
+            </div>
+        </main>
+    </div>
+    
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <?php if (isset($custom_js)) echo $custom_js; ?>
+</body>
+</html>

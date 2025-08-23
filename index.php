@@ -385,7 +385,6 @@ if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
             <div class="form-links">
                 <a href="./register.php" onclick="console.log('Create account clicked')">CREATE AN ACCOUNT? CLICK HERE</a>
                 <a href="./forgot_password.php" onclick="console.log('Forgot password clicked')">FORGOT PASSWORD? CLICK HERE</a>
-                <a href="./admin_login.php" onclick="console.log('Admin clicked')">ADMIN? CLICK HERE</a>
                 
                 <!-- Debug button -->
                 <button onclick="testNavigation()" style="margin-top: 10px; padding: 5px 10px; background: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer;">

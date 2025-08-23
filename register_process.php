@@ -1,5 +1,6 @@
 <?php
 require_once 'config.php';
+require_once 'email_functions.php';
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $first_name = trim($_POST['first_name']);
@@ -62,21 +63,24 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         // Hash password
         $hashed_password = password_hash($password, PASSWORD_DEFAULT);
         
-        // Insert new user
-        $stmt = $pdo->prepare("INSERT INTO users (first_name, last_name, email, student_id, password) VALUES (?, ?, ?, ?, ?)");
+        // Generate verification token
+        $verify_token = generateVerifyToken();
         
-        if ($stmt->execute([$first_name, $last_name, $email, empty($student_id) ? null : $student_id, $hashed_password])) {
-            // Auto-login the user after successful registration
-            $user_id = $pdo->lastInsertId();
-            $_SESSION['user_id'] = $user_id;
-            $_SESSION['user_email'] = $email;
-            $_SESSION['user_name'] = $first_name . ' ' . $last_name;
-            $_SESSION['is_admin'] = 0; // New users are not admin by default
-            $_SESSION['logged_in'] = true;
-            $_SESSION['success'] = "Account created successfully! Welcome to FEU Roosevelt CAPE!";
-            
-            header('Location: dashboard.php');
-            exit();
+        // Insert new user with verification token
+        $stmt = $pdo->prepare("INSERT INTO users (first_name, last_name, email, student_id, password, verify_token) VALUES (?, ?, ?, ?, ?, ?)");
+        
+        if ($stmt->execute([$first_name, $last_name, $email, empty($student_id) ? null : $student_id, $hashed_password, $verify_token])) {
+            // Send verification email
+            $full_name = $first_name . ' ' . $last_name;
+            if (sendemail_verify($full_name, $email, $verify_token)) {
+                $_SESSION['success'] = "Registration successful! Please check your email to verify your account before logging in.";
+                header('Location: index.php');
+                exit();
+            } else {
+                $_SESSION['error'] = "Registration successful, but failed to send verification email. Please contact support.";
+                header('Location: register.php');
+                exit();
+            }
         } else {
             $_SESSION['error'] = "Registration failed. Please try again.";
             header('Location: register.php');

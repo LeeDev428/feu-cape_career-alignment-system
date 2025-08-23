@@ -46,6 +46,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
         
+        // If this was a retake, reset the retake permission
+        if (isset($_SESSION['is_retaking']) && $_SESSION['is_retaking'] === true) {
+            // Reset retake permission for the previous assessment
+            $stmt = $pdo->prepare("
+                UPDATE assessment_feedback 
+                SET retake_assessment = 0 
+                WHERE user_id = ? AND retake_assessment = 1
+            ");
+            $stmt->execute([$user_id]);
+            
+            // Clear retake flag
+            unset($_SESSION['is_retaking']);
+        }
+        
         // Redirect to results page with session ID
         header('Location: results.php?session=' . urlencode($assessment_session_id));
         exit();
