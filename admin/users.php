@@ -83,9 +83,7 @@ ob_start();
     <div class="section-header">
         <h2><i class="fas fa-graduation-cap"></i> Student Management</h2>
         <div class="header-actions">
-            <button class="export-btn" onclick="exportStudentData()">
-                <i class="fas fa-download"></i> Export Data
-            </button>
+          
             <button class="refresh-btn" onclick="location.reload()">
                 <i class="fas fa-sync-alt"></i> Refresh
             </button>
@@ -150,10 +148,7 @@ ob_start();
     <div class="students-table-container">
         <div class="table-header">
             <h3><i class="fas fa-table"></i> Student Details</h3>
-            <div class="search-container">
-                <input type="text" id="studentSearch" placeholder="Search students..." onkeyup="filterStudents()">
-                <i class="fas fa-search"></i>
-            </div>
+           
         </div>
         
         <div class="table-responsive">
@@ -166,7 +161,7 @@ ob_start();
                         <th><i class="fas fa-clipboard-list"></i> Assessments</th>
                         <th><i class="fas fa-chart-bar"></i> Avg Score</th>
                         <th><i class="fas fa-lightbulb"></i> Top Recommendations</th>
-                        <th><i class="fas fa-cogs"></i> Actions</th>
+                       
                     </tr>
                 </thead>
                 <tbody>
@@ -235,17 +230,7 @@ ob_start();
                             </div>
                         </td>
                         <td>
-                            <div class="action-buttons">
-                                <button class="btn-view" onclick="viewStudentDetails(<?php echo $student['id']; ?>)" title="View Details">
-                                    <i class="fas fa-eye"></i>
-                                </button>
-                                <button class="btn-edit" onclick="editStudent(<?php echo $student['id']; ?>)" title="Edit Student">
-                                    <i class="fas fa-edit"></i>
-                                </button>
-                                <button class="btn-export" onclick="exportStudentProfile(<?php echo $student['id']; ?>)" title="Export Profile">
-                                    <i class="fas fa-file-export"></i>
-                                </button>
-                            </div>
+                          
                         </td>
                     </tr>
                     <?php endforeach; ?>

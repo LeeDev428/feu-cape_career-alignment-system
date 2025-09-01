@@ -560,23 +560,7 @@ ob_start();
             </div>
         </div>
 
-        <!-- Quick Actions -->
-        <div class="quick-actions fade-in-up">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <h5><i class="fas fa-bolt me-2"></i>Quick Actions</h5>
-                    <p class="text-muted mb-0">Add popular skills or perform bulk operations</p>
-                </div>
-                <div>
-                    <form method="post" action="" class="d-inline">
-                        <button type="submit" name="quick_add_skills" class="btn btn-info-modern btn-modern" 
-                                onclick="return confirm('This will add 20 popular technology skills. Continue?')">
-                            <i class="fas fa-magic me-2"></i>Add Popular Skills
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
+     
 
         <!-- Search -->
         <div class="search-container fade-in-up">

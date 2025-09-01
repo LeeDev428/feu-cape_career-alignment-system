@@ -98,17 +98,9 @@ ob_start();
             <p>View and manage student accounts</p>
         </a>
         
-        <a href="reports.php" class="action-card">
-            <i class="fas fa-file-alt"></i>
-            <h3>View Reports</h3>
-            <p>Generate assessment reports and analytics</p>
-        </a>
+    
         
-        <a href="../dashboard.php" class="action-card">
-            <i class="fas fa-eye"></i>
-            <h3>Student View</h3>
-            <p>See how students experience the system</p>
-        </a>
+      
     </div>
 </div>
 

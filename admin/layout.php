@@ -246,9 +246,7 @@ if (!isset($_SESSION['logged_in']) || $_SESSION['logged_in'] !== true || !isset(
                 <li><a href="retake_requests.php" class="<?php echo ($current_page == 'retake_requests') ? 'active' : ''; ?>">
                     <i class="fas fa-redo"></i> Retake Requests
                 </a></li>
-                <li><a href="reports.php" class="<?php echo ($current_page == 'reports') ? 'active' : ''; ?>">
-                    <i class="fas fa-chart-bar"></i> Reports
-                </a></li>
+               
                 
             </ul>
         </nav>
